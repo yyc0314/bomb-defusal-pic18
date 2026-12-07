@@ -1,0 +1,20 @@
+# MPLAB X 編譯產物與個人設定
+build/
+dist/
+debug/
+nbproject/private/
+*.hex
+*.elf
+*.cof
+*.map
+*.o
+*.p1
+*.d
+*.pre
+*.sdb
+*.lst
+*.sym
+*.obj
+*.rlf
+*.hxl
+*.cmf

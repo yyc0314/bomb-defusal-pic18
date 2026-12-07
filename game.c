@@ -1,0 +1,256 @@
+/*
+ * game.c — 遊戲狀態機（主控核心）
+ * ------------------------------------------------------------
+ *   IDLE ──按 START──▶ PLAYING ──四關全過──▶ DEFUSED ─┐
+ *                         │                            │ 5 秒
+ *                         └─失誤3次/時間到─▶ BOOM ─────┤
+ *   ▲                                                  │
+ *   └──────────────────────────────────────────────────┘
+ *
+ * 「狀態機」的意思：用一個變數 state 記住現在在哪個階段，
+ * 主迴圈每一圈根據 state 做不同的事，條件成立就切換到下一個狀態。
+ */
+#include <stdlib.h>
+#include <string.h>
+#include "bomb.h"
+#include "oled.h"
+#include "max7219.h"
+
+#define GAME_TIME_MS    180000UL  /* 3 分鐘 */
+#define MAX_STRIKES     3
+#define RESULT_SHOW_MS  5000UL    /* 結局畫面停留 5 秒 */
+#define OLED_REFRESH_MS 100       /* 螢幕每 0.1 秒最多更新一次 */
+
+enum { ST_IDLE, ST_PLAYING, ST_DEFUSED, ST_BOOM };
+
+static uint8_t  state;
+static uint32_t state_since;      /* 進入目前狀態的時間 */
+static char     serial[6];        /* 5 碼 + 結尾 '\0' */
+static uint8_t  strikes;
+static uint32_t end_time;         /* 炸彈爆炸的時間點（扣秒 = 把它往前移） */
+static uint32_t last_tick;        /* 上次滴答聲的時間 */
+static uint32_t last_draw;
+static Debounce start_btn;
+
+/* 螢幕快取：內容沒變就不重畫（I2C 傳一行要幾毫秒，能省則省） */
+static char shown_time[8], shown_sn[22], shown_freq[22], shown_done[22];
+
+/* ============================================================
+ * 給其他模組用的 API
+ * ============================================================ */
+uint8_t     Game_GetStrikes(void) { return strikes; }
+const char *Game_GetSerial(void)  { return serial; }
+
+uint8_t Serial_HasVowel(void)
+{
+    for (uint8_t i = 0; i < 5; i++) {
+        char c = serial[i];
+        if (c == 'A' || c == 'E' || c == 'I' || c == 'O' || c == 'U') return 1;
+    }
+    return 0;
+}
+
+uint8_t Serial_LastDigitOdd(void)
+{
+    return (uint8_t)((serial[4] - '0') & 1);
+}
+
+static void explode(void);
+
+void Trigger_Strike(void)
+{
+    if (state != ST_PLAYING) return;
+    strikes++;
+    if (strikes >= MAX_STRIKES) {
+        explode();
+        return;
+    }
+    end_time -= (uint32_t)strikes * 10000UL;  /* 第 1 次扣 10 秒，第 2 次扣 20 秒 */
+    Buzzer_Beep(800);                         /* 長警報 */
+}
+
+/* ============================================================
+ * 小工具
+ * ============================================================ */
+static void make_serial(void)
+{
+    static const char ALNUM[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+    for (uint8_t i = 0; i < 4; i++)
+        serial[i] = ALNUM[rand() % 36];
+    serial[4] = (char)('0' + (uint8_t)(rand() % 10));    /* 末碼一定是數字（決定奇偶） */
+    serial[5] = '\0';
+}
+
+/* 剩餘毫秒，已經過了就回傳 0 */
+static uint32_t remaining_ms(void)
+{
+    int32_t r = (int32_t)(end_time - millis());
+    return (r > 0) ? (uint32_t)r : 0;
+}
+
+static void draw_if_changed(uint8_t page, char *cache, const char *text, uint8_t big)
+{
+    if (strcmp(cache, text) == 0) return;
+    strcpy(cache, text);
+    if (big) OLED_PrintBig(page, text);
+    else     OLED_PrintLine(page, text);
+}
+
+static void draw_playing_screen(void)
+{
+    char buf[22];
+
+    /* 第 1 行：剩餘時間 "  MM:SS"（大字） */
+    uint32_t sec = (remaining_ms() + 999) / 1000;   /* 無條件進位，剩 0.3 秒還是顯示 1 */
+    uint8_t m = (uint8_t)(sec / 60), s = (uint8_t)(sec % 60);
+    buf[0] = ' '; buf[1] = ' ';
+    buf[2] = (char)('0' + m / 10); buf[3] = (char)('0' + m % 10);
+    buf[4] = ':';
+    buf[5] = (char)('0' + s / 10); buf[6] = (char)('0' + s % 10);
+    buf[7] = '\0';
+    draw_if_changed(0, shown_time, buf, 1);
+
+    /* 第 2 行："SN:A74B9  ERR:X__" */
+    strcpy(buf, "SN:");
+    strcat(buf, serial);
+    strcat(buf, "  ERR:");
+    for (uint8_t i = 0; i < MAX_STRIKES; i++)
+        strcat(buf, (i < strikes) ? "X" : "_");
+    draw_if_changed(3, shown_sn, buf, 0);
+
+    /* 第 3 行："FREQ: 3.550 MHZ" */
+    uint16_t khz = M3_GetFreqKHz();
+    strcpy(buf, "FREQ: 0.000 MHZ");
+    buf[6]  = (char)('0' + (khz / 1000) % 10);
+    buf[8]  = (char)('0' + (khz / 100) % 10);
+    buf[9]  = (char)('0' + (khz / 10) % 10);
+    buf[10] = (char)('0' + khz % 10);
+    draw_if_changed(5, shown_freq, buf, 0);
+
+    /* 第 4 行：各模組過關狀態（除錯好用） "DONE:[1][ ][3][ ]" */
+    strcpy(buf, "DONE:[ ][ ][ ][ ]");
+    if (M1_IsSolved()) buf[6]  = '1';
+    if (M2_IsSolved()) buf[9]  = '2';
+    if (M3_IsSolved()) buf[12] = '3';
+    if (M4_IsSolved()) buf[15] = '4';
+    draw_if_changed(7, shown_done, buf, 0);
+}
+
+/* ============================================================
+ * 狀態切換
+ * ============================================================ */
+static void enter_idle(void)
+{
+    state = ST_IDLE;
+    state_since = millis();
+    M1_Reset(); M2_Reset(); M3_Reset(); M4_Reset();
+    MAX7219_ClearAll();
+    PIN_BUZZER = 0;
+
+    OLED_Clear();
+    OLED_PrintBig(1, " DEFUSE!");
+    OLED_PrintLine(4, "    PRESS START");
+}
+
+static void start_game(void)
+{
+    uint8_t n = M1_CountPlugged();
+    if (n < 3) {
+        OLED_PrintLine(6, "  PLUG 3-6 WIRES!");
+        Buzzer_Beep(300);
+        return;                        /* 線不夠，不能開始 */
+    }
+
+    srand((unsigned int)millis());     /* 用「玩家按下的時間」當亂數種子 → 每局不同 */
+    make_serial();
+    strikes = 0;
+    end_time = millis() + GAME_TIME_MS;
+    last_tick = millis();
+    last_draw = 0;
+
+    M1_Init(); M2_Init(); M3_Init(); M4_Init();
+
+    OLED_Clear();
+    shown_time[0] = shown_sn[0] = shown_freq[0] = shown_done[0] = '\0';  /* 強制重畫 */
+
+    state = ST_PLAYING;
+    state_since = millis();
+}
+
+static void explode(void)
+{
+    state = ST_BOOM;
+    state_since = millis();
+    Buzzer_Beep(2000);                 /* 長鳴 2 秒 */
+    OLED_Clear();
+    OLED_PrintBig(2, "  BOOM!");
+    OLED_PrintLine(5, "     GAME OVER");
+}
+
+static void defused(void)
+{
+    state = ST_DEFUSED;
+    state_since = millis();
+    Buzzer_Beep(150);
+    OLED_PrintLine(3, "");
+    OLED_PrintLine(5, "  BOMB DEFUSED!");
+    OLED_PrintLine(7, "");
+    /* 第 1 行的剩餘時間保留在螢幕上，等於「停表」 */
+}
+
+/* ============================================================
+ * 主迴圈每圈呼叫一次
+ * ============================================================ */
+void Game_Init(void)
+{
+    Debounce_Init(&start_btn, PIN_START);
+    enter_idle();
+}
+
+void Game_Update(void)
+{
+    uint8_t start_ev = Debounce_Update(&start_btn, PIN_START);
+
+    switch (state) {
+
+    case ST_IDLE:
+        if (start_ev == DEB_PRESSED)
+            start_game();
+        break;
+
+    case ST_PLAYING:
+        M1_Update(); M2_Update(); M3_Update(); M4_Update();
+        if (state != ST_PLAYING) break;          /* 剛剛有模組觸發第 3 次失誤 → 已爆炸 */
+
+        if (M1_IsSolved() && M2_IsSolved() && M3_IsSolved() && M4_IsSolved()) {
+            draw_playing_screen();               /* 先畫出最後的時間 */
+            defused();
+            break;
+        }
+
+        uint32_t rem = remaining_ms();
+        if (rem == 0) {
+            explode();
+            break;
+        }
+
+        /* 滴答聲：平常每 1 秒，最後 30 秒每 0.5 秒 */
+        uint16_t interval = (rem <= 30000UL) ? 500 : 1000;
+        if (millis() - last_tick >= interval) {
+            last_tick = millis();
+            Buzzer_Beep(30);
+        }
+
+        if (millis() - last_draw >= OLED_REFRESH_MS) {
+            last_draw = millis();
+            draw_playing_screen();
+        }
+        break;
+
+    case ST_DEFUSED:
+    case ST_BOOM:
+        if (millis() - state_since >= RESULT_SHOW_MS)
+            enter_idle();                        /* 5 秒後自動回待機 */
+        break;
+    }
+}
