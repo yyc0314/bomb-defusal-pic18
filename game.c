@@ -155,7 +155,7 @@ static void enter_idle(void)
 static void start_game(void)
 {
     uint8_t n = M1_CountPlugged();
-    if (n < 3) {
+    if (!SOLO_TEST && n < 3) {
         OLED_PrintLine(6, "  PLUG 3-6 WIRES!");
         Buzzer_Beep(300);
         return;                        /* 線不夠，不能開始 */
@@ -214,7 +214,9 @@ void Game_Update(void)
     switch (state) {
 
     case ST_IDLE:
-        if (start_ev == DEB_PRESSED)
+        /* 單人測試模式：沒有 START 按鈕，待機 1 秒後自動開始 */
+        if (start_ev == DEB_PRESSED ||
+            (SOLO_TEST && millis() - state_since >= 1000))
             start_game();
         break;
 

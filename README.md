@@ -24,6 +24,13 @@
 4. 答錯時呼叫 `Trigger_Strike()`，扣秒和警報由主控處理。
 5. 寫好後把檔案開頭的 `STUB_AUTO_SOLVE` 改成 `0`。
 
+## 單人測試模式（沒有 OLED、START 鍵、電線也能測）
+
+MPLAB X → 專案按右鍵 **Properties** → **XC8 Compiler** → **Define macros** 加一行 `SOLO_TEST=1`。
+
+開啟後的行為：開機 1 秒自動開始遊戲、不用 OLED、模組 1 自動過關。遊戲結束 5 秒後會再自動開始下一局。
+請在專案設定裡加這個巨集，**不要直接改 `bomb.h`**，避免 git 衝突。
+
 ## MPLAB X 建專案
 
 New Project → Standalone → 裝置選 PIC18F4520 → 工具選 PICkit 4 → 編譯器選 XC8 → 把這個資料夾的所有 `.c`、`.h` 加進專案。

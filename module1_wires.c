@@ -81,6 +81,15 @@ void M1_Init(void)
         }
     }
 
+    /* 單人測試模式，或線數不在 3~6 條：模組 1 直接算過關
+     * （n < 3 時 RULE[n-3] 會讀到陣列外面，一定要擋掉） */
+    if (SOLO_TEST || n < 3) {
+        solved = 1;
+        LED_M1_PASS = 1;
+        active = 1;
+        return;
+    }
+
     /* 2. 查表：要拔第幾條（插著的線裡面數） */
     uint8_t nth = RULE[n - 3][Serial_LastDigitOdd()];
 

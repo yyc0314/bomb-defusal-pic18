@@ -27,7 +27,9 @@ void main(void)
 {
     System_Init();   /* 時脈、腳位、ADC、Timer0 → 之後 millis() 才會動 */
     MAX7219_Init();
-    OLED_Init();
+#if !SOLO_TEST
+    OLED_Init();     /* 單人測試模式沒接 OLED，跳過 */
+#endif
     Buzzer_Init();
     Game_Init();
 
