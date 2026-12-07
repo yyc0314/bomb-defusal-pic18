@@ -139,8 +139,10 @@ void M2_Init(void); void M2_Update(void); uint8_t M2_IsSolved(void); void M2_Res
 void M3_Init(void); void M3_Update(void); uint8_t M3_IsSolved(void); void M3_Reset(void);
 void M4_Init(void); void M4_Update(void); uint8_t M4_IsSolved(void); void M4_Reset(void);
 
-/* 模組 1 額外：開局前檢查插了幾條線 */
-uint8_t M1_CountPlugged(void);
+/* 模組 1 額外：出題階段用 */
+void        M1_GenerateSetup(void);     /* 隨機決定哪些孔插什麼顏色 */
+const char *M1_SlotText(uint8_t i);     /* 第 i 孔（0~5）的顏色名稱，沒插 = "---" */
+uint8_t     M1_SetupMismatch(void);     /* 插對 = 0；插錯回傳第一個錯的孔號 1~6 */
 
 /* 模組 3 額外：給 OLED 顯示的頻率，單位 kHz（例如 3550 → "3.550 MHz"） */
 uint16_t M3_GetFreqKHz(void);
