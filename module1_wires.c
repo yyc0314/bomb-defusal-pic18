@@ -70,27 +70,105 @@ static uint8_t read_plugged_mask(void)
  *   Serial_LastDigitOdd() 序號末碼奇偶
  * 回傳：正確要拔的孔號（0~5）
  *
- * 暫時規則：只看線數 + 末碼奇偶，回傳「插著的線裡的第幾條」
+ * ★ 「第二條線」不是第 2 個孔！只插孔 1、4、6 時，第二條線是孔 4。
+ *    所以規則裡的「第幾條」一律用 nth_wire() 換算成孔號。
  */
+
+/* 第 nth 條插著的線（從 1 開始數）在哪個孔（0~5） */
+static uint8_t nth_wire(uint8_t nth)
+{
+    for (uint8_t i = 0; i < WIRE_COUNT; i++)
+        if (color[i] != NO_WIRE && --nth == 0) return i;
+    return 0;
+}
+
+/* 某個顏色有幾條（NO_WIRE = 0xFF 不會等於任何顏色，所以不用另外判斷） */
+static uint8_t count_color(uint8_t c)
+{
+    uint8_t cnt = 0;
+    for (uint8_t i = 0; i < WIRE_COUNT; i++)
+        if (color[i] == c) cnt++;
+    return cnt;
+}
+
+/* 第一條某色線在哪個孔（從孔 0 往後找） */
+static uint8_t first_of_color(uint8_t c)
+{
+    for (uint8_t i = 0; i < WIRE_COUNT; i++)
+        if (color[i] == c) return i;
+    return 0;
+}
+
+static uint8_t last_of_color(uint8_t c)
+{
+    /* i 從 6 數到 1，看的是 color[i-1]（孔 5 到孔 0）。
+     * 不能寫 i >= 0：uint8_t 沒有負數，0 再減 1 會變成 255，永遠不會停 */
+    for (uint8_t i = WIRE_COUNT; i > 0; i--)
+        if (color[i - 1] == c) return (uint8_t)(i - 1);
+    return 0;
+}
+
 static uint8_t compute_target(void)
 {
-    static const uint8_t RULE[4][2] = {
-        /* 偶  奇 */
-        {  2,  3 },   /* 3 條 */
-        {  1,  3 },   /* 4 條 */
-        {  4,  2 },   /* 5 條 */
-        {  5,  1 },   /* 6 條 */
-    };
     uint8_t n = 0;
     for (uint8_t i = 0; i < WIRE_COUNT; i++)
         if (color[i] != NO_WIRE) n++;
 
-    uint8_t nth = RULE[n - 3][Serial_LastDigitOdd()];
+    uint8_t last = nth_wire(n);   /* 最後一條線的孔號 */
 
-    /* 把「第 nth 條插著的線」換算成孔號 */
-    for (uint8_t i = 0; i < WIRE_COUNT; i++)
-        if (color[i] != NO_WIRE && --nth == 0) return i;
-    return 0;
+    /* 〔3 條線〕
+     * 如果黃線多於一條，剪第一條黃線。
+     * 否則，如果序號含母音，剪第三條線。
+     * 否則，如果第一條線是黑線，剪第二條線。
+     * 否則，剪第一條線。 */
+    if (n == 3) {
+        if (count_color(C_YELLOW) > 1)      return first_of_color(C_YELLOW);
+        if (Serial_HasVowel())              return nth_wire(3);
+        if (color[nth_wire(1)] == C_BLACK)  return nth_wire(2);
+        return nth_wire(1);
+    }
+
+    /* 〔4 條線〕
+    * 如果有多於一條紅線，而序號最後一位為奇數，剪斷最後一條紅線。
+    * 否則，如果沒有紅線，而最後一條線是黃線時，剪斷第一條線。
+    * 否則，如果只有唯一一條藍線時，剪斷第一條線。
+    * 否則，如果有多於一條黃線時，剪斷最後一條線。
+    * 否則，剪斷第二條線。 */
+    if (n == 4) {
+        if (count_color(C_RED) > 1 && Serial_LastDigitOdd()) return last_of_color(C_RED);
+        if (count_color(C_RED) == 0 && color[last] == C_YELLOW) return nth_wire(1);
+        if (count_color(C_BLUE) == 1) return nth_wire(1);
+        if (count_color(C_YELLOW) > 1) return last;
+        return nth_wire(2); 
+    }
+
+    /* 〔5 條線〕
+    如果最後一條線是黑線，而序號最後一位為奇數，剪斷第四條線。
+    否則，如果只有唯一一條紅線，而黃線多於一條時，剪斷第一條線。
+    否則，如果沒有黑線，剪斷第二條線。
+    否則，剪斷第一條線。
+*/
+    if (n == 5) {
+        if(color[last] == C_BLACK && Serial_LastDigitOdd()) return nth_wire(4);
+        if(count_color(C_RED) == 1 && count_color(C_YELLOW) > 1) return nth_wire(1);
+        if(count_color(C_BLACK) == 0) return nth_wire(2);
+        return nth_wire(1);
+    }
+
+    /* 〔6 條線〕TODO */
+    /*
+    如果沒有黃線，而序號列最後一位為奇數，剪斷第三條線。
+    否則，如果只有唯一一條黃線，而白線多於一條時，剪斷第四條線。
+    否則，如果沒有紅線，剪斷最後一條線。
+    否則，剪斷第四條線。*/
+    if(n == 6) {
+        if(count_color(C_YELLOW) == 0 && Serial_LastDigitOdd()) return nth_wire(3);
+        if(count_color(C_YELLOW) == 1 && count_color(C_WHITE) > 1) return nth_wire(4);
+        if(count_color(C_RED) == 0) return last;
+        return nth_wire(4);
+    }
+
+    return last;   /* 正常不會到這裡（n 一定是 3~6），只是讓每條路徑都有回傳值 */
 }
 
 /* ============================================================
