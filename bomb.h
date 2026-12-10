@@ -28,6 +28,17 @@
 #define SOLO_TEST 0
 #endif
 
+/* NO_OLED：沒有 OLED 時用（暫時的）。只跳過 OLED，其他照常運作（模組 1 照樣要插線、拔線）。
+ * 看不到螢幕上的題目，就改用 PICkit 4 除錯模式看 module1_wires.c 的
+ * required_mask / color[] / target。
+ * 開啟方法：Define macros 加一行 NO_OLED=1（拿掉就恢復） */
+#ifndef NO_OLED
+#define NO_OLED 0
+#endif
+
+/* 有沒有接 OLED：oled.c、main.c 用這個判斷要不要送 I2C */
+#define OLED_ENABLED (!SOLO_TEST && !NO_OLED)
+
 /* ============================================================
  * 1. 時脈
  * ============================================================

@@ -8,7 +8,7 @@
 #include "oled.h"
 #include "max7219.h"
 
-#pragma config OSC    = INTIO67  /* 內部振盪器，RA6/RA7 當一般 I/O（不用外接石英） */
+#pragma config OSC    = INTIO67  /* 內部振盪器，RA6/RA7 當一般 I/O（不用外接石英）  */
 #pragma config FCMEN  = OFF
 #pragma config IESO   = OFF
 #pragma config PWRT   = ON       /* 上電後等 ~65ms 電壓穩定才開始跑 */
@@ -27,8 +27,8 @@ void main(void)
 {
     System_Init();   /* 時脈、腳位、ADC、Timer0 → 之後 millis() 才會動 */
     MAX7219_Init();
-#if !SOLO_TEST
-    OLED_Init();     /* 單人測試模式沒接 OLED，跳過 */
+#if OLED_ENABLED
+    OLED_Init();     /* 沒接 OLED（SOLO_TEST 或 NO_OLED）就跳過 */
 #endif
     Buzzer_Init();
     Game_Init();

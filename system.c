@@ -63,6 +63,10 @@ void System_Init(void)
     TRISD = 0b10111111; /* RD0~3 電線, RD4/5/7 記憶鈕 = 輸入；RD6 過關燈 = 輸出 */
     TRISE = 0b00000000; /* RE0~2 過關燈 = 輸出 */
 
+    /* PORTB 內建弱上拉（RB 設成輸入的腳才有效）。RBPU 是「寫 0 才開啟」。
+     * 暫時替代 RB0 START、RB1/RB2 電線的外接 10k；跟外接電阻並聯也沒關係 */
+    INTCON2bits.RBPU = 0;
+
     LATA = 0; LATB = 0; LATC = 0; LATD = 0; LATE = 0;
 
     /* --- 4. ADC（給模組 3 讀可變電阻） ---

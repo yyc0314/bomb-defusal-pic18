@@ -41,7 +41,7 @@ static void i2c_write(uint8_t b) { i2c_idle(); SSPBUF = b; while (SSPSTATbits.BF
  */
 static void oled_cmd(uint8_t c)
 {
-    if (SOLO_TEST) return;   /* 沒接 OLED，不要送（否則可能卡在 I2C） */
+    if (!OLED_ENABLED) return;   /* 沒接 OLED，不要送（否則可能卡在 I2C） */
     i2c_start();
     i2c_write(OLED_ADDR);
     i2c_write(0x00);
@@ -117,7 +117,7 @@ void OLED_Init(void)
 
 void OLED_Clear(void)
 {
-    if (SOLO_TEST) return;
+    if (!OLED_ENABLED) return;
     for (uint8_t p = 0; p < 8; p++) {
         oled_goto(p, 0);
         i2c_start();
@@ -130,7 +130,7 @@ void OLED_Clear(void)
 
 void OLED_PrintLine(uint8_t page, const char *s)
 {
-    if (SOLO_TEST) return;
+    if (!OLED_ENABLED) return;
     oled_goto(page, 0);
     i2c_start();
     i2c_write(OLED_ADDR);
@@ -156,7 +156,7 @@ static uint8_t stretch4(uint8_t n)
 
 void OLED_PrintBig(uint8_t page, const char *s)
 {
-    if (SOLO_TEST) return;
+    if (!OLED_ENABLED) return;
     /* 上半部（字的 bit0~3）在 page，下半部（bit4~7）在 page+1 */
     for (uint8_t half = 0; half < 2; half++) {
         const char *p = s;
