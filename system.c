@@ -57,14 +57,14 @@ void System_Init(void)
     /* --- 3. 腳位方向 TRIS：1 = 輸入(Input)，0 = 輸出(Output) ---
      * 沒用到的腳設成輸出低電位，避免浮接亂跳 */
     /*           76543210 */
-    TRISA = 0b00101111; /* RA0 旋鈕, RA1 紅, RA2 藍, RA3 提交, RA5 綠 = 輸入 */
-    TRISB = 0b11100111; /* RB0 START, RB1/RB2 電線, RB5 黃 = 輸入；RB6/7 燒錄器保持輸入 */
+    TRISA = 0b00101111; /* RA0 旋鈕, RA1 紅, RA2 藍, RA3 提交, RA5 綠 = 輸入；RA6 記憶模組 MAX7219 的 LOAD = 輸出 */
+    TRISB = 0b11110110; /* RB1/RB2 電線, RB4 START, RB5 黃 = 輸入；RB6/7 燒錄器保持輸入；RB0、RB3 沒用到 = 輸出 */
     TRISC = 0b00011010; /* RC1 記憶鈕4, RC3/RC4 I2C = 輸入；RC0 摩斯燈, RC2 蜂鳴器, RC5~7 MAX7219 = 輸出 */
     TRISD = 0b10111111; /* RD0~3 電線, RD4/5/7 記憶鈕 = 輸入；RD6 過關燈 = 輸出 */
     TRISE = 0b00000000; /* RE0~2 過關燈 = 輸出 */
 
     /* PORTB 內建弱上拉（RB 設成輸入的腳才有效）。RBPU 是「寫 0 才開啟」。
-     * 暫時替代 RB0 START、RB1/RB2 電線的外接 10k；跟外接電阻並聯也沒關係 */
+     * 替代 RB4 START、RB1/RB2 電線的外接 10k；跟外接電阻並聯也沒關係 */
     INTCON2bits.RBPU = 0;
 
     LATA = 0; LATB = 0; LATC = 0; LATD = 0; LATE = 0;

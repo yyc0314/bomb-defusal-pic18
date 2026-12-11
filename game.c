@@ -9,8 +9,8 @@
  *
  *   單人測試模式（SOLO_TEST）會跳過 SETUP，直接 IDLE → PLAYING。
  *
- * 「狀態機」的意思：用一個變數 state 記住現在在哪個階段，
- * 主迴圈每一圈根據 state 做不同的事，條件成立就切換到下一個狀態。
+ * 「狀態機」的意思：用一個變數 game_state 記住現在在哪個階段，
+ * 主迴圈每一圈根據 game_state 做不同的事，條件成立就切換到下一個狀態。
  */
 #include <stdlib.h>
 #include <string.h>
@@ -25,7 +25,7 @@
 
 enum { ST_IDLE, ST_SETUP, ST_PLAYING, ST_DEFUSED, ST_BOOM };
 
-static uint8_t  state;
+static uint8_t  game_state;      /* 取名 game_state 而不是 state：模組 2 也有一個 static state，除錯時 WATCH 會分不清 */
 static uint32_t state_since;      /* 進入目前狀態的時間 */
 static char     serial[6];        /* 5 碼 + 結尾 '\0' */
 static uint8_t  strikes;
@@ -61,7 +61,7 @@ static void explode(void);
 
 void Trigger_Strike(void)
 {
-    if (state != ST_PLAYING) return;
+    if (game_state != ST_PLAYING) return;
     strikes++;
     if (strikes >= MAX_STRIKES) {
         explode();
@@ -143,7 +143,7 @@ static void draw_playing_screen(void)
  * ============================================================ */
 static void enter_idle(void)
 {
-    state = ST_IDLE;
+    game_state = ST_IDLE;
     state_since = millis();
     M1_Reset(); M2_Reset(); M3_Reset(); M4_Reset();
     MAX7219_ClearAll();
@@ -171,7 +171,7 @@ static void enter_setup(void)
 {
     char buf[22];
 
-    state = ST_SETUP;
+    game_state = ST_SETUP;
     state_since = millis();
     M1_GenerateSetup();                /* 隨機決定哪些孔插什麼顏色 */
 
@@ -215,18 +215,22 @@ static void start_game(void)
     last_tick = millis();
     last_draw = 0;
 
+    /* 每局重新設定兩顆 MAX7219：它們上電時是關閉狀態，
+     * 如果某塊板子比 PIC 晚通電（或線鬆過），開機時的設定它沒收到就會一直暗 */
+    MAX7219_Init();
+
     M1_Init(); M2_Init(); M3_Init(); M4_Init();
 
     OLED_Clear();
     shown_time[0] = shown_sn[0] = shown_freq[0] = shown_done[0] = '\0';  /* 強制重畫 */
 
-    state = ST_PLAYING;
+    game_state = ST_PLAYING;
     state_since = millis();
 }
 
 static void explode(void)
 {
-    state = ST_BOOM;
+    game_state = ST_BOOM;
     state_since = millis();
     Buzzer_Beep(2000);                 /* 長鳴 2 秒 */
     OLED_Clear();
@@ -236,7 +240,7 @@ static void explode(void)
 
 static void defused(void)
 {
-    state = ST_DEFUSED;
+    game_state = ST_DEFUSED;
     state_since = millis();
     Buzzer_Beep(150);
     OLED_PrintLine(3, "");
@@ -258,7 +262,7 @@ void Game_Update(void)
 {
     uint8_t start_ev = Debounce_Update(&start_btn, PIN_START);
 
-    switch (state) {
+    switch (game_state) {
 
     case ST_IDLE:
         /* 單人測試模式：沒有 START 按鈕，待機 1 秒後自動開始 */
@@ -277,7 +281,7 @@ void Game_Update(void)
 
     case ST_PLAYING:
         M1_Update(); M2_Update(); M3_Update(); M4_Update();
-        if (state != ST_PLAYING) break;          /* 剛剛有模組觸發第 3 次失誤 → 已爆炸 */
+        if (game_state != ST_PLAYING) break;          /* 剛剛有模組觸發第 3 次失誤 → 已爆炸 */
 
         if (M1_IsSolved() && M2_IsSolved() && M3_IsSolved() && M4_IsSolved()) {
             draw_playing_screen();               /* 先畫出最後的時間 */

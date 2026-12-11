@@ -54,7 +54,7 @@
  * 所有按鈕／電線：0 = 按下或插著，1 = 放開或拔掉（外接 10k 上拉）
  */
 /* --- 主控 (A) --- */
-#define PIN_START       PORTBbits.RB0     /* 開始按鈕 */
+#define PIN_START       PORTBbits.RB4     /* 開始按鈕（原本是 RB0，A 的晶片 RB0 不穩定，改到 RB4） */
 #define PIN_BUZZER      LATCbits.LATC2    /* 蜂鳴器 */
 /* RC3 = SCL, RC4 = SDA 由 MSSP 硬體控制，不用自己碰 */
 

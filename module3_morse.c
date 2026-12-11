@@ -1,7 +1,7 @@
 /*
  * module3_morse.c — 模組 3【摩斯密碼】（組員 C 負責）
  * ------------------------------------------------------------
- * ★ 這是空殼。組員 C 把自己的程式填進下面的函式即可。
+ * LED 循環播放一個隨機單字的摩斯碼；玩家轉旋鈕選頻率，按提交鈕作答。
  *
  * 可用的東西（都在 bomb.h）：
  *   LED_MORSE           閃爍 LED（RC0）
@@ -19,7 +19,8 @@
 /* 整合測試用：1 = 假裝已過關，寫好後改成 0 */
 #define STUB_AUTO_SOLVE 0
 
-/* 摩斯電碼基本時間單位（毫秒）：點=1T, 劃=3T, 元素間隔=1T, 字母間隔=3T, 單字循環間隔=7T */
+/* 摩斯電碼基本時間單位（毫秒）：點=1T, 劃=3T, 元素間隔=1T, 字母間隔=6T, 單字循環間隔=15T
+ * （字母、單字間隔比標準的 3T、7T 長，讓玩家比較好分辨） */
 #define MORSE_UNIT_MS   200UL
 
 /* 16 個單字（依《Keep Talking and Nobody Explodes》官方手冊順序） */
@@ -147,12 +148,10 @@ void M3_Init(void)
         LED_MORSE = 0;
         return;
     }
-    
-    /* 混入 AN0 類比讀值雜訊，避免 SOLO_TEST=1 每次上電第一局都抽到同一題 */
-    srand((unsigned int)(millis() ^ (ADC_ReadAN0() * 31U)));
+
+    /* 亂數種子由主控在遊戲開始時設定，模組裡不要再呼叫 srand()（AGENTS.md 規則 6） */
     target_idx = (uint8_t)(rand() % 16);
     start_word_playback();
-    /* TODO: 隨機選單字、轉成亮滅時間陣列 */
 }
 
 void M3_Update(void)
@@ -178,7 +177,6 @@ void M3_Update(void)
             Trigger_Strike();
         }
     }
-    /* TODO: 用 millis() 控制 LED_MORSE 閃爍、讀提交按鈕 */
 }
 
 uint8_t M3_IsSolved(void) { return solved; }
@@ -190,8 +188,7 @@ void M3_Reset(void)
     LED_MORSE = 0;
 }
 
-/* 範例實作：旋鈕 0~1023 分成 16 檔，每檔 5kHz，從 3.505 MHz 起
- * （注意：這樣最高是 3.580，不是文件寫的 3.600，請組員 C 確認） */
+/* 旋鈕 0~1023 分成 16 檔（>>6 等於除以 64），每檔對應 MORSE_FREQ_KHZ 表裡的頻率（3505~3600） */
 uint16_t M3_GetFreqKHz(void)
 {
     uint8_t idx = (uint8_t)(ADC_ReadAN0() >> 6); /* 1024 / 64 = 16 檔 */
