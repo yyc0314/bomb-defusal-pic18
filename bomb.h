@@ -28,6 +28,17 @@
 #define SOLO_TEST 0
 #endif
 
+/* NO_OLED：沒有 OLED 時用（暫時的）。只跳過 OLED，其他照常運作（模組 1 照樣要插線、拔線）。
+ * 看不到螢幕上的題目，就改用 PICkit 4 除錯模式看 module1_wires.c 的
+ * required_mask / color[] / target。
+ * 開啟方法：Define macros 加一行 NO_OLED=1（拿掉就恢復） */
+#ifndef NO_OLED
+#define NO_OLED 0
+#endif
+
+/* 有沒有接 OLED：oled.c、main.c 用這個判斷要不要送 I2C */
+#define OLED_ENABLED (!SOLO_TEST && !NO_OLED)
+
 /* ============================================================
  * 1. 時脈
  * ============================================================
@@ -43,14 +54,14 @@
  * 所有按鈕／電線：0 = 按下或插著，1 = 放開或拔掉（外接 10k 上拉）
  */
 /* --- 主控 (A) --- */
-#define PIN_START       PORTBbits.RB0     /* 開始按鈕 */
+#define PIN_START       PORTBbits.RB4     /* 開始按鈕（原本是 RB0，A 的晶片 RB0 不穩定，改到 RB4） */
 #define PIN_BUZZER      LATCbits.LATC2    /* 蜂鳴器 */
 /* RC3 = SCL, RC4 = SDA 由 MSSP 硬體控制，不用自己碰 */
 
 /* --- 模組 1 (A) 簡易線路 --- */
 #define PIN_WIRE1       PORTDbits.RD0
 #define PIN_WIRE2       PORTDbits.RD1
-#define PIN_WIRE3       PORTDbits.RD2
+#define PIN_WIRE3       PORTBbits.RB3     /* 第 36 腳（原本是 RD2，一直讀到 0，改到 RB3） */
 #define PIN_WIRE4       PORTDbits.RD3
 #define PIN_WIRE5       PORTBbits.RB1
 #define PIN_WIRE6       PORTBbits.RB2

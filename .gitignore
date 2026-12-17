@@ -21,3 +21,8 @@ nbproject/private/
 
 # 參考資料（他人著作，不上傳）
 *.pdf
+
+# VS Code MPLAB 擴充套件的編譯產物
+_build/
+out/
+cmake/

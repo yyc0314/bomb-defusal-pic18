@@ -8,12 +8,12 @@
  * 流程：
  *   1. 出題（SETUP）：M1_GenerateSetup() 隨機決定插幾條、插哪些孔、什麼顏色，
  *      OLED 顯示給出題的人看，出題的人照著插好。
- *   2. 檢查：M1_SetupMatches() 確認「該插的孔都插了、該空的孔都空著」。
+ *   2. 檢查：M1_SetupMismatch() 確認「該插的孔都插了、該空的孔都空著」。
  *      （PIC 看不到顏色，顏色要靠出題的人插對）
  *   3. 開始（M1_Init）：依規則算出正確答案。
  *   4. 遊戲中（M1_Update）：偵測哪條線被拔掉，對了亮燈，錯了扣秒。
  *
- * ★ 規則還沒定案，目前 compute_target() 是暫時的規則，之後只要改那個函式。
+ * ★ 剪線規則都在 compute_target()，要改規則只改那個函式。
  */
 #include <stdlib.h>
 #include "bomb.h"
@@ -155,7 +155,7 @@ static uint8_t compute_target(void)
         return nth_wire(1);
     }
 
-    /* 〔6 條線〕TODO */
+    /* 〔6 條線〕 */
     /*
     如果沒有黃線，而序號列最後一位為奇數，剪斷第三條線。
     否則，如果只有唯一一條黃線，而白線多於一條時，剪斷第四條線。
