@@ -18,6 +18,8 @@
 #include "bomb.h"
 #include "max7219.h"
 
+#define STUB_AUTO_SOLVE 0   /* 1 = 跳過這個模組，直接算過關（只給整合除錯用） */
+
 static uint8_t solved;
 static uint8_t stage;
 static uint8_t displayNumber;
@@ -194,6 +196,12 @@ static uint8_t GetCorrectPosition(void)
 
 void M4_Init(void)
 {
+    if (STUB_AUTO_SOLVE) {   /* 直接算過關，不出題、不讀按鈕 */
+        solved = 1;
+        LED_M4_PASS = 1;
+        return;
+    }
+
     // Initialize game state
     solved = 0;
     LED_M4_PASS = 0;

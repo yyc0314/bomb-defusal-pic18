@@ -61,7 +61,7 @@
 /* --- 模組 1 (A) 簡易線路 --- */
 #define PIN_WIRE1       PORTDbits.RD0
 #define PIN_WIRE2       PORTDbits.RD1
-#define PIN_WIRE3       PORTDbits.RD2
+#define PIN_WIRE3       PORTBbits.RB3     /* 第 36 腳（原本是 RD2，一直讀到 0，改到 RB3） */
 #define PIN_WIRE4       PORTDbits.RD3
 #define PIN_WIRE5       PORTBbits.RB1
 #define PIN_WIRE6       PORTBbits.RB2

@@ -1,7 +1,7 @@
 /*
  * module2_simon.c — 模組 2【四色方塊】（組員 B）
  * 每局抽四次顏色（可以重複），四關依序播放同一組序列的前 1～4 顆。
- * 玩家按下的顏色依序號和當下的總失誤次數查表。按錯就重播當關。
+ * 玩家按下的顏色依序號和當下的總失誤次數查表。按錯就從第一關重來（題目不變）。
  */
 #include <stdlib.h>
 #include "bomb.h"
@@ -12,6 +12,7 @@
 #define M2_FLASH_MS     300
 #define M2_GAP_MS       200
 #define M2_REPEAT_MS    3000  /* 等玩家按的時候，還沒按第一顆就每 3 秒重播一次 */
+#define M2_GUARD_MS     500   /* 每次開始播放後，前 0.5 秒不收按鍵 */
 
 enum { M2_RED, M2_BLUE, M2_GREEN, M2_YELLOW, M2_COLOR_COUNT };
 enum { M2_IDLE, M2_GAP, M2_FLASH, M2_INPUT, M2_SOLVED };
@@ -41,6 +42,7 @@ static uint8_t round_length;
 static uint8_t position;  /* 播放和作答各自從第 0 顆開始 */
 static uint8_t state;
 static uint32_t state_since;
+static uint32_t playback_since;  /* 這次播放從什麼時候開始（state_since 每次亮滅都會更新，不能拿來算） */
 
 static uint8_t read_button(uint8_t color)
 {
@@ -58,6 +60,7 @@ static void start_playback(uint32_t now)
     position = 0;
     state = M2_GAP;
     state_since = now;
+    playback_since = now;
     MAX7219_SetRaw(MAX_DIG_COLOR, 0);
 }
 
@@ -95,6 +98,13 @@ void M2_Update(void)
             pressed_color = i;
             ++press_count;
         }
+    }
+
+    /* 剛開始播放的 0.5 秒內，按鍵一律不算。
+     * 上一關最後一下如果彈跳或多按，才不會被當成這一關的第 1 顆答案。
+     * 上面的 Debounce_Update 還是有跑，所以這一下會被「吃掉」，不會留到 0.5 秒後才算 */
+    if (state != M2_INPUT && now - playback_since < M2_GUARD_MS) {
+        press_count = 0;
     }
 
     /* 2. 播放中被按 → 關燈、停止播放，這一下直接當作第 1 顆答案 */
@@ -140,9 +150,10 @@ void M2_Update(void)
             uint8_t vowel = Serial_HasVowel() ? 1 : 0;
             uint8_t expected = answer_color[vowel][strikes][sequence[position]];
 
-            /* 一次只接受一個顏色。答錯時保留題目和關數。 */
+            /* 一次只接受一個顏色。答錯時題目不變，但退回第一關。 */
             if (press_count != 1 || pressed_color != expected) {
                 Trigger_Strike();
+                round_length = 1;   /* 回到第一關：只播第 1 顆 */
                 start_playback(now);
             } else if (++position == round_length) {
                 if (round_length == M2_ROUNDS) {

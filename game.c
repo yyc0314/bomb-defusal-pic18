@@ -18,7 +18,7 @@
 #include "oled.h"
 #include "max7219.h"
 
-#define GAME_TIME_MS    180000UL  /* 3 分鐘 */
+#define GAME_TIME_MS    300000UL  /* 5 分鐘 */
 #define MAX_STRIKES     3
 #define RESULT_SHOW_MS  5000UL    /* 結局畫面停留 5 秒 */
 #define OLED_REFRESH_MS 100       /* 螢幕每 0.1 秒最多更新一次 */
