@@ -65,7 +65,7 @@ static const char * const ALPHA_MORSE[26] = {
 
 /* 模組內部狀態變數 */
 static uint8_t solved;
-static uint8_t  target_idx;     
+static uint8_t  target_idx;
 static Debounce submit_btn;
 
 /* 摩斯閃爍播放狀態機 */

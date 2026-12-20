@@ -21,15 +21,15 @@ static const uint8_t led_mask[M2_COLOR_COUNT] = {
     COLOR_RED, COLOR_BLUE, COLOR_GREEN, COLOR_YELLOW
 };
 
-/* 自訂換色表：第一維 0=無母音、1=有母音，第二維是總失誤 0～2 次。
+/* 換色表（依拆彈手冊）：第一維 0=無母音、1=有母音，第二維是總失誤 0～2 次。
  * 每列由左到右對應亮紅、藍、綠、黃時要按的鍵。 */
 static const uint8_t answer_color[2][3][M2_COLOR_COUNT] = {
-    {   /* 沒有母音：依手冊（本地測試用，待 B 確認） */
+    {   /* 沒有母音 */
         { M2_BLUE,   M2_YELLOW, M2_GREEN,  M2_RED   },  /* 失誤 0 次 */
         { M2_RED,    M2_BLUE,   M2_YELLOW, M2_GREEN },  /* 失誤 1 次 */
         { M2_YELLOW, M2_GREEN,  M2_BLUE,   M2_RED   }   /* 失誤 2 次 */
     },
-    {
+    {   /* 有母音 */
         { M2_BLUE,   M2_RED,   M2_YELLOW, M2_GREEN },
         { M2_YELLOW, M2_GREEN, M2_BLUE,   M2_RED   },
         { M2_GREEN,  M2_RED,   M2_YELLOW, M2_BLUE  }
