@@ -32,7 +32,7 @@ void main(void)
 
     /* 腳位方向跟主程式 system.c 一樣 */
     TRISA = 0b00101111;
-    TRISB = 0b11110110;
+    TRISB = 0b11111110;
     TRISC = 0b00011010;
     TRISD = 0b10111111;
     TRISE = 0b00000000;

@@ -139,7 +139,7 @@ static uint8_t compute_target(void)
         if (count_color(C_RED) == 0 && color[last] == C_YELLOW) return nth_wire(1);
         if (count_color(C_BLUE) == 1) return nth_wire(1);
         if (count_color(C_YELLOW) > 1) return last;
-        return nth_wire(2); 
+        return nth_wire(2);
     }
 
     /* 〔5 條線〕
