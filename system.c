@@ -82,7 +82,8 @@ void System_Init(void)
     INTCONbits.GIE = 1;          /* 打開全域中斷 → 從這裡開始 millis() 會走 */
 }
 
-/* 讀一次 AN0（約 15µs，很短，不算卡住） */
+/* 讀一次 AN0（約 62µs，很短，不算卡住）
+ * TAD = 64 / 32MHz = 2µs；取樣 20 TAD（40µs）+ 轉換 11 TAD（22µs）= 62µs */
 uint16_t ADC_ReadAN0(void)
 {
     ADCON0bits.GO = 1;
