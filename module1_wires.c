@@ -91,14 +91,7 @@ static uint8_t count_color(uint8_t c)
     return cnt;
 }
 
-/* 第一條某色線在哪個孔（從孔 0 往後找） */
-static uint8_t first_of_color(uint8_t c)
-{
-    for (uint8_t i = 0; i < WIRE_COUNT; i++)
-        if (color[i] == c) return i;
-    return 0;
-}
-
+/* 最後一條某色線在哪個孔（從孔 5 往前找） */
 static uint8_t last_of_color(uint8_t c)
 {
     /* i 從 6 數到 1，看的是 color[i-1]（孔 5 到孔 0）。
@@ -117,15 +110,15 @@ static uint8_t compute_target(void)
     uint8_t last = nth_wire(n);   /* 最後一條線的孔號 */
 
     /* 〔3 條線〕
-     * 如果黃線多於一條，剪第一條黃線。
-     * 否則，如果序號含母音，剪第三條線。
-     * 否則，如果第一條線是黑線，剪第二條線。
-     * 否則，剪第一條線。 */
+     * 如果沒有紅線，剪斷第二條線。
+     * 否則，如果最後一條線是白線，剪斷最後一條線。
+     * 否則，如果有多於一條藍線，剪斷最後一條藍線。
+     * 否則，剪斷最後一條線。 */
     if (n == 3) {
-        if (count_color(C_YELLOW) > 1)      return first_of_color(C_YELLOW);
-        if (Serial_HasVowel())              return nth_wire(3);
-        if (color[nth_wire(1)] == C_BLACK)  return nth_wire(2);
-        return nth_wire(1);
+        if (count_color(C_RED) == 0)    return nth_wire(2);
+        if (color[last] == C_WHITE)     return last;
+        if (count_color(C_BLUE) > 1)    return last_of_color(C_BLUE);
+        return last;
     }
 
     /* 〔4 條線〕

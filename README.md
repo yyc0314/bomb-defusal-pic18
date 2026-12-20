@@ -114,4 +114,4 @@
 
 ## 規則出處
 
-遊戲設計和模組 2、3、4 的規則，以及模組 1 的 4～6 條線規則，參考自遊戲《Keep Talking and Nobody Explodes》的拆彈手冊。模組 1 的 3 條線規則是我們自己訂的（見 `module1_wires.c` 的 `compute_target()`）。本專案為課堂作業。
+遊戲設計和四個模組的規則，參考自遊戲《Keep Talking and Nobody Explodes》的拆彈手冊。本專案為課堂作業。
